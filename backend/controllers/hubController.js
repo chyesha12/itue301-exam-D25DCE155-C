@@ -4,35 +4,36 @@ const NodeCache = require("node-cache");
 
 const hubCache = new NodeCache({ stdTTL: 60 });
 
-const getHubs = async (req, res, next) => {
+const getHubs = async (req, res) => {
   try {
     const cachedHubs = hubCache.get("hubs");
 
     if (cachedHubs) {
       res.set("X-Cache", "HIT");
-      return res.status(200).json({
-        success: true,
-        count: cachedHubs.length,
-        hubs: cachedHubs
-      });
+      return res.status(200).json(cachedHubs);
     }
 
     const hubs = await Hub.find();
 
-    hubCache.set("hubs", hubs);
-
-    res.set("X-Cache", "MISS");
-    res.status(200).json({
+    const response = {
       success: true,
       count: hubs.length,
       hubs
-    });
+    };
+
+    hubCache.set("hubs", response);
+    res.set("X-Cache", "MISS");
+
+    return res.status(200).json(response);
   } catch (error) {
-    next(error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch hubs"
+    });
   }
 };
 
-const updateHub = async (req, res, next) => {
+const updateHub = async (req, res) => {
   try {
     const { isOperational } = req.body;
 
@@ -56,15 +57,19 @@ const updateHub = async (req, res, next) => {
       });
     }
 
+    // Clear cached hub data after an update
     hubCache.del("hubs");
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Hub updated successfully",
       hub
     });
   } catch (error) {
-    next(error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update hub"
+    });
   }
 };
 
